@@ -1,0 +1,21 @@
+# Environment variables — contains passwords, never push to GitHub
+.env
+
+# Service account keys
+*.json
+
+# dbt generated folders
+pesaflow_dbt/target/
+pesaflow_dbt/dbt_packages/
+pesaflow_dbt/logs/
+logs/
+
+# Python
+__pycache__/
+*.pyc
+
+# Excel and data files
+*.xlsx
+*.parquet
+# Export logs
+export_log.txt

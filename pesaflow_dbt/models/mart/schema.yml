@@ -1,0 +1,137 @@
+version: 2
+
+models:
+  - name: fact_loans
+    description: "Central fact table — one row per loan with aggregated repayment context"
+    columns:
+      - name: loan_id
+        description: "Unique loan identifier — must never repeat"
+        tests:
+          - not_null
+          - unique
+      - name: loan_status
+        description: "Current status of the loan"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['active', 'completed', 'defaulted', 'written_off']
+      - name: currency
+        description: "Local currency — NGN for Nigeria, GHS for Ghana, KES for Kenya"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['NGN', 'GHS', 'KES']
+      - name: customer_id
+        description: "Foreign key — every loan must belong to a customer"
+        tests:
+          - not_null
+
+      - name: principal_amount
+        description: "Amount disbursed — must be positive"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1000000
+
+      - name: repayment_progress_pct
+        description: >
+          How much of total_repayable has been paid.
+          Values above 1.0 indicate overpayment — possible in synthetic data
+          but would be capped at 1.0 in a real production system.
+          Upper bound set to 5.0 to accommodate synthetic data anomalies.
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 5
+              row_condition: "repayment_progress_pct is not null"
+  - name: mart_customer_profile
+    description: "One row per customer — all 505 including 156 who never borrowed"
+    columns:
+      - name: customer_id
+        description: "Primary key — must be unique and never null"
+        tests:
+          - not_null
+          - unique
+      - name: country
+        description: "Customer country — only Nigeria, Ghana or Kenya"
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Nigeria', 'Ghana', 'Kenya']
+      - name: default_rate
+        description: "Ratio of defaults to total loans — must be between 0 and 1"
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1
+              row_condition: "default_rate is not null"
+      - name: total_loans
+        description: "Total loans taken — must be zero or positive"
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 100
+  - name: mart_rfm_segments
+    description: "One row per borrowing customer with RFM segment label"
+    columns:
+      - name: customer_id
+        tests:
+          - not_null
+          - unique
+      - name: rfm_segment
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Champion', 'Loyal', 'At Risk', 'Lost', 'New', 'Promising', 'Needs Attention']
+      - name: recency_score
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 1
+              max_value: 5
+      - name: frequency_score
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 1
+              max_value: 5
+      - name: monetary_score
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 1
+              max_value: 5
+  - name: mart_cohort_analysis
+    description: "One row per cohort_month + months_since_first_loan combination"
+    columns:
+      - name: cohort_month
+        tests:
+          - not_null
+      - name: retention_rate
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1
+              row_condition: "retention_rate is not null"
+      - name: default_rate
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1
+              row_condition: "default_rate is not null"
+
+  - name: mart_collection_perf
+    description: "One row per collection event on defaulted/written_off loans"
+    columns:
+      - name: event_id
+        tests:
+          - not_null
+          - unique
+      - name: event_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['sms_reminder', 'call_attempt', 'field_visit', 'legal_notice', 'settlement_offer']
+      - name: outcome
+        tests:
+          - accepted_values:
+              values: ['successful', 'unsuccessful', 'no_response', 'promise_to_pay']

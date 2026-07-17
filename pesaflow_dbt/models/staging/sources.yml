@@ -1,0 +1,13 @@
+version: 2
+
+sources:
+  - name: raw_pesaflow
+    database: pesaflow-analytics
+    schema: raw_pesaflow
+    tables:
+      - name: customers
+      - name: loan_applications
+      - name: loans
+      - name: repayments
+      - name: collection_events
+      - name: credit_scores
